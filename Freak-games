@@ -1,0 +1,1154 @@
+### write_file
+File: public/html-viewer.html
+Content:
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML File Viewer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #f4f5f7;
+      color: #1a1d23;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Landing ── */
+    #landing {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      padding: 24px;
+      gap: 40px;
+    }
+    .landing-text { text-align: center; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #eef2ff;
+      color: #4c6ef5;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      margin-bottom: 20px;
+    }
+    .landing-text h1 { font-size: 2.5rem; font-weight: 700; line-height: 1.2; }
+    .landing-text p  { font-size: 1rem; color: #6b7280; margin-top: 10px; }
+
+    /* Drop zone */
+    #drop-zone {
+      width: 100%;
+      max-width: 600px;
+      border: 2px dashed #d1d5db;
+      border-radius: 16px;
+      padding: 60px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      cursor: pointer;
+      transition: all 0.25s;
+      background: #fff;
+      text-align: center;
+    }
+    #drop-zone:hover, #drop-zone.drag-over {
+      border-color: #4c6ef5;
+      background: #eef2ff;
+      transform: scale(1.01);
+      box-shadow: 0 8px 32px rgba(76,110,245,0.1);
+    }
+    .drop-icon {
+      width: 56px; height: 56px;
+      background: #f3f4f6;
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px;
+      transition: background 0.2s;
+    }
+    #drop-zone.drag-over .drop-icon { background: rgba(76,110,245,0.12); }
+    #drop-zone h2 { font-size: 1.1rem; font-weight: 600; }
+    #drop-zone p  { font-size: 0.85rem; color: #6b7280; }
+    #file-input { display: none; }
+
+    /* ── Main viewer ── */
+    #viewer { display: none; flex-direction: column; height: 100vh; }
+
+    /* Top bar */
+    #topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      border-bottom: 1px solid #e5e7eb;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .icon-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 8px;
+      font-size: 18px;
+      color: #374151;
+      transition: background 0.15s;
+    }
+    .icon-btn:hover { background: #f3f4f6; }
+    .app-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+    .file-count {
+      font-size: 11px;
+      background: #f3f4f6;
+      color: #6b7280;
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .text-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      color: #6b7280;
+      transition: all 0.15s;
+    }
+    .text-btn:hover { background: #f3f4f6; color: #111; }
+    .text-btn.danger { color: #ef4444; }
+    .text-btn.danger:hover { background: #fef2f2; }
+
+    /* Body */
+    #body {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    #sidebar {
+      width: 300px;
+      border-right: 1px solid #e5e7eb;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+      transition: width 0.25s ease;
+    }
+    #sidebar.closed { width: 0; }
+    .sidebar-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #e5e7eb;
+      flex-shrink: 0;
+    }
+    .sidebar-header h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+    .sidebar-header p  { font-size: 11px; color: #6b7280; margin-top: 2px; }
+    #file-list { flex: 1; overflow-y: auto; padding: 8px; }
+
+    .file-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+      background: none;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s;
+      margin-bottom: 2px;
+      color: #1a1d23;
+    }
+    .file-item:hover { background: #eef2ff; }
+    .file-item.active {
+      background: #4c6ef5;
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(76,110,245,0.25);
+    }
+    .file-icon { font-size: 15px; margin-top: 1px; flex-shrink: 0; }
+    .file-info { flex: 1; min-width: 0; }
+    .file-title {
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .file-meta {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .file-item.active .file-meta { color: rgba(255,255,255,0.65); }
+    .file-chevron { font-size: 13px; flex-shrink: 0; margin-top: 2px; opacity: 0; transition: opacity 0.15s; }
+    .file-item:hover .file-chevron, .file-item.active .file-chevron { opacity: 1; }
+
+    /* Preview area */
+    #preview-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #f4f5f7;
+    }
+    #preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 24px;
+      border-bottom: 1px solid #e5e7eb;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    #preview-filename { font-size: 13px; font-weight: 600; }
+
+    /* Tab switcher */
+    .tabs {
+      display: flex;
+      background: #f3f4f6;
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .tab-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      color: #6b7280;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+      font-weight: 500;
+    }
+    .tab-btn.active {
+      background: #fff;
+      color: #111;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    #preview-content { flex: 1; position: relative; overflow: hidden; }
+    #preview-iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #fff;
+    }
+    #source-view {
+      display: none;
+      position: absolute;
+      inset: 0;
+      overflow: auto;
+      padding: 24px;
+      background: rgba(244,245,247,0.8);
+    }
+    #source-view pre {
+      font-family: 'JetBrains Mono', 'Fira Mono', monospace;
+      font-size: 11px;
+      line-height: 1.7;
+      color: #1a1d23;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* Empty state */
+    #empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 12px;
+      color: #6b7280;
+      text-align: center;
+    }
+    .empty-icon {
+      font-size: 40px;
+      background: #f3f4f6;
+      width: 72px; height: 72px;
+      border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #empty-state h3 { font-size: 16px; font-weight: 600; color: #1a1d23; }
+    #empty-state p  { font-size: 13px; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- Landing -->
+<div id="landing">
+  <div class="landing-text">
+    <div class="badge">📁 HTML File Viewer</div>
+    <h1>View your HTML files</h1>
+    <p>Drop a folder of HTML files to preview, format, and explore each one.</p>
+  </div>
+
+  <div id="drop-zone">
+    <div class="drop-icon">📤</div>
+    <h2>Drop a folder of HTML files</h2>
+    <p>or click to browse — supports .html and .htm files</p>
+    <input type="file" id="file-input" accept=".html,.htm" multiple />
+  </div>
+</div>
+
+<!-- Main Viewer -->
+<div id="viewer">
+  <!-- Top bar -->
+  <div id="topbar">
+    <div class="topbar-left">
+      <button class="icon-btn" id="toggle-sidebar" title="Toggle sidebar">☰</button>
+      <div class="app-title">
+        📂 <span>HTML Viewer</span>
+        <span class="file-count" id="file-count">0 files</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="text-btn" id="add-more-btn">Add more</button>
+      <button class="text-btn danger" id="clear-btn">🗑 Clear all</button>
+      <input type="file" id="add-more-input" accept=".html,.htm" multiple style="display:none" />
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div id="body">
+    <!-- Sidebar -->
+    <div id="sidebar">
+      <div class="sidebar-header">
+        <h2>Files</h2>
+        <p id="sidebar-count">0 HTML files</p>
+      </div>
+      <div id="file-list"></div>
+    </div>
+
+    <!-- Preview -->
+    <div id="preview-area">
+      <div id="preview-header">
+        <span id="preview-filename">—</span>
+        <div class="tabs">
+          <button class="tab-btn active" id="tab-preview" onclick="setView('preview')">⛶ Preview</button>
+          <button class="tab-btn" id="tab-source" onclick="setView('source')">&#60;/&#62; Source</button>
+        </div>
+      </div>
+      <div id="preview-content">
+        <div id="empty-state">
+          <div class="empty-icon">📄</div>
+          <h3>No file selected</h3>
+          <p>Choose an HTML file from the sidebar to preview it</p>
+        </div>
+        <iframe id="preview-iframe" title="Preview" sandbox="allow-scripts allow-same-origin" style="display:none"></iframe>
+        <div id="source-view"><pre id="source-code"></pre></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let files = [];
+  let activeIndex = null;
+  let currentView = 'preview';
+  let sidebarOpen = true;
+
+  const landing = document.getElementById('landing');
+  const viewer  = document.getElementById('viewer');
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+  const addMoreInput = document.getElementById('add-more-input');
+  const fileList = document.getElementById('file-list');
+  const fileCount = document.getElementById('file-count');
+  const sidebarCount = document.getElementById('sidebar-count');
+  const previewIframe = document.getElementById('preview-iframe');
+  const sourceView = document.getElementById('source-view');
+  const sourceCode = document.getElementById('source-code');
+  const emptyState = document.getElementById('empty-state');
+  const previewFilename = document.getElementById('preview-filename');
+  const sidebar = document.getElementById('sidebar');
+
+  // ── Drag & drop ──
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    handleDropItems(e.dataTransfer.items || null, e.dataTransfer.files);
+  });
+  dropZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => processFiles(e.target.files));
+  addMoreInput.addEventListener('change', e => { processFiles(e.target.files); e.target.value = ''; });
+  document.getElementById('add-more-btn').addEventListener('click', () => addMoreInput.click());
+  document.getElementById('clear-btn').addEventListener('click', clearAll);
+  document.getElementById('toggle-sidebar').addEventListener('click', toggleSidebar);
+
+  function handleDropItems(items, fallbackFiles) {
+    if (!items) return processFiles(fallbackFiles);
+    const entries = Array.from(items).map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+    if (!entries.some(e => e.isDirectory)) return processFiles(fallbackFiles);
+
+    const allFiles = [];
+    let pending = 0;
+
+    function readEntry(entry) {
+      if (entry.isFile) {
+        pending++;
+        entry.file(file => {
+          if (file.name.endsWith('.html') || file.name.endsWith('.htm')) allFiles.push(file);
+          if (--pending === 0) processFiles(allFiles);
+        });
+      } else if (entry.isDirectory) {
+        pending++;
+        entry.createReader().readEntries(children => {
+          children.forEach(readEntry);
+          if (--pending === 0 && allFiles.length) processFiles(allFiles);
+        });
+      }
+    }
+    entries.forEach(readEntry);
+  }
+
+  function processFiles(fileList) {
+    const html = Array.from(fileList).filter(f => f.name.endsWith('.html') || f.name.endsWith('.htm'));
+    if (!html.length) return;
+    const existingNames = new Set(files.map(f => f.name));
+    const promises = html.filter(f => !existingNames.has(f.name)).map(file =>
+      new Promise(resolve => {
+        const r = new FileReader();
+        r.onload = e => resolve({ name: file.name, content: e.target.result, size: file.size });
+        r.readAsText(file);
+      })
+    );
+    Promise.all(promises).then(newFiles => {
+      const startIdx = files.length;
+      files = [...files, ...newFiles];
+      if (activeIndex === null && files.length > 0) activeIndex = 0;
+      showViewer();
+      renderFileList();
+      if (activeIndex !== null) showFile(activeIndex);
+    });
+  }
+
+  function showViewer() {
+    landing.style.display = 'none';
+    viewer.style.display = 'flex';
+  }
+
+  function clearAll() {
+    files = [];
+    activeIndex = null;
+    landing.style.display = 'flex';
+    viewer.style.display = 'none';
+    fileInput.value = '';
+  }
+
+  function toggleSidebar() {
+    sidebarOpen = !sidebarOpen;
+    sidebar.classList.toggle('closed', !sidebarOpen);
+  }
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function extractTitle(content) {
+    const m = content.match(/<title[^>]*>(.*?)<\/title>/i);
+    return m ? m[1].trim() : null;
+  }
+
+  function renderFileList() {
+    fileCount.textContent = files.length + ' file' + (files.length !== 1 ? 's' : '');
+    sidebarCount.textContent = files.length + ' HTML file' + (files.length !== 1 ? 's' : '');
+    fileList.innerHTML = '';
+    files.forEach((file, i) => {
+      const title = extractTitle(file.content) || file.name.replace(/\.(html|htm)$/i, '');
+      const btn = document.createElement('button');
+      btn.className = 'file-item' + (i === activeIndex ? ' active' : '');
+      btn.innerHTML = `
+        <span class="file-icon">📄</span>
+        <div class="file-info">
+          <div class="file-title">${escapeHtml(title)}</div>
+          <div class="file-meta">
+            <span>${escapeHtml(file.name)}</span>
+            <span>·</span>
+            <span>${formatSize(file.size)}</span>
+          </div>
+        </div>
+        <span class="file-chevron">›</span>
+      `;
+      btn.addEventListener('click', () => { activeIndex = i; showFile(i); renderFileList(); });
+      fileList.appendChild(btn);
+    });
+  }
+
+  function showFile(index) {
+    const file = files[index];
+    if (!file) return;
+    previewFilename.textContent = file.name;
+    emptyState.style.display = 'none';
+
+    if (currentView === 'preview') {
+      previewIframe.style.display = 'block';
+      sourceView.style.display = 'none';
+      const doc = previewIframe.contentDocument;
+      doc.open(); doc.write(file.content); doc.close();
+    } else {
+      previewIframe.style.display = 'none';
+      sourceView.style.display = 'block';
+      sourceCode.textContent = file.content;
+    }
+  }
+
+  function setView(view) {
+    currentView = view;
+    document.getElementById('tab-preview').classList.toggle('active', view === 'preview');
+    document.getElementById('tab-source').classList.toggle('active', view === 'source');
+    if (activeIndex !== null) showFile(activeIndex);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+</script>
+</body>
+</html>
+
+
+Sure! Here's the entire HTML File Viewer app translated into a single self-contained HTML file:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML File Viewer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #f3f4f7;
+      color: #1a1d23;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Landing ── */
+    #landing {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      padding: 24px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #eef2ff;
+      color: #4361b8;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      margin-bottom: 24px;
+    }
+
+    #landing h1 {
+      font-size: clamp(28px, 5vw, 48px);
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: -0.5px;
+      margin-bottom: 12px;
+    }
+
+    #landing p {
+      color: #6b7280;
+      font-size: 17px;
+      text-align: center;
+      max-width: 420px;
+      margin-bottom: 36px;
+    }
+
+    #drop-zone {
+      width: 100%;
+      max-width: 600px;
+      border: 2px dashed #d1d5db;
+      border-radius: 18px;
+      padding: 64px 24px;
+      cursor: pointer;
+      transition: all 0.25s;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    #drop-zone:hover, #drop-zone.drag-over {
+      border-color: #4361b8;
+      background: #eef2ff;
+      transform: scale(1.02);
+      box-shadow: 0 8px 24px rgba(67,97,184,0.12);
+    }
+
+    .drop-icon {
+      background: #f3f4f7;
+      border-radius: 14px;
+      padding: 20px;
+      font-size: 40px;
+      line-height: 1;
+    }
+
+    #drop-zone.drag-over .drop-icon { background: rgba(67,97,184,0.1); }
+
+    .drop-text-main {
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .drop-text-sub {
+      font-size: 13px;
+      color: #6b7280;
+    }
+
+    /* ── Viewer ── */
+    #viewer { display: none; flex-direction: column; height: 100vh; }
+
+    /* Top bar */
+    #topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      border-bottom: 1px solid #e5e7eb;
+      background: #fff;
+      flex-shrink: 0;
+    }
+
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+
+    #toggle-sidebar-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 8px;
+      font-size: 18px;
+      color: #374151;
+    }
+
+    #toggle-sidebar-btn:hover { background: #f3f4f7; }
+
+    .app-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    #file-count {
+      font-size: 11px;
+      color: #6b7280;
+      background: #f3f4f7;
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+
+    .btn-ghost {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 12px;
+      color: #6b7280;
+      padding: 4px 10px;
+      border-radius: 6px;
+      height: 28px;
+    }
+
+    .btn-ghost:hover { background: #f3f4f7; color: #1a1d23; }
+    .btn-ghost.danger:hover { color: #ef4444; }
+
+    /* Body */
+    #body { display: flex; flex: 1; overflow: hidden; }
+
+    /* Sidebar */
+    #sidebar {
+      width: 300px;
+      border-right: 1px solid #e5e7eb;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+      transition: width 0.25s ease;
+    }
+
+    #sidebar.collapsed { width: 0; }
+
+    .sidebar-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #e5e7eb;
+      flex-shrink: 0;
+    }
+
+    .sidebar-header h2 {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #374151;
+    }
+
+    .sidebar-header p {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 2px;
+    }
+
+    #file-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+
+    .file-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+      width: 100%;
+      border: none;
+      background: none;
+      text-align: left;
+    }
+
+    .file-item:hover { background: #eef2ff; }
+
+    .file-item.active {
+      background: #4361b8;
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(67,97,184,0.25);
+    }
+
+    .file-icon { font-size: 15px; margin-top: 1px; flex-shrink: 0; }
+
+    .file-info { flex: 1; min-width: 0; }
+
+    .file-title {
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-meta {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 2px;
+      display: flex;
+      gap: 4px;
+    }
+
+    .file-item.active .file-meta { color: rgba(255,255,255,0.65); }
+
+    .file-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Preview pane */
+    #preview-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #f3f4f7;
+    }
+
+    #preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 24px;
+      border-bottom: 1px solid #e5e7eb;
+      background: #fff;
+      flex-shrink: 0;
+    }
+
+    #preview-filename { font-size: 13px; font-weight: 600; }
+
+    .tabs { display: flex; background: #f3f4f7; border-radius: 8px; padding: 3px; gap: 2px; }
+
+    .tab-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 12px;
+      border-radius: 6px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      color: #6b7280;
+      height: 24px;
+    }
+
+    .tab-btn.active {
+      background: #fff;
+      color: #1a1d23;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    #preview-content { flex: 1; position: relative; overflow: hidden; }
+
+    #preview-iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #fff;
+    }
+
+    #source-view {
+      position: absolute;
+      inset: 0;
+      overflow: auto;
+      padding: 24px;
+      display: none;
+    }
+
+    #source-view pre {
+      font-family: 'JetBrains Mono', 'Fira Code', monospace;
+      font-size: 12px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #1a1d23;
+    }
+
+    /* Empty state */
+    #empty-state {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .empty-icon {
+      background: #f3f4f7;
+      border-radius: 18px;
+      padding: 24px;
+      font-size: 40px;
+    }
+
+    #empty-state h3 { font-size: 17px; font-weight: 500; }
+    #empty-state p { font-size: 13px; color: #6b7280; }
+  </style>
+</head>
+<body>
+
+<!-- Landing -->
+<div id="landing">
+  <div class="badge">📁 HTML File Viewer</div>
+  <h1>View your HTML files</h1>
+  <p>Drop a folder of HTML files to preview, format, and explore each one.</p>
+
+  <div id="drop-zone">
+    <div class="drop-icon" id="drop-icon">📤</div>
+    <div>
+      <div class="drop-text-main" id="drop-text-main">Drop a folder of HTML files</div>
+      <div class="drop-text-sub">or click to browse — supports .html and .htm files</div>
+    </div>
+  </div>
+  <input type="file" id="file-input" accept=".html,.htm" multiple webkitdirectory style="display:none" />
+</div>
+
+<!-- Viewer -->
+<div id="viewer">
+  <!-- Top bar -->
+  <div id="topbar">
+    <div class="topbar-left">
+      <button id="toggle-sidebar-btn" title="Toggle sidebar">☰</button>
+      <div class="app-title">
+        📁 <span>HTML Viewer</span>
+        <span id="file-count"></span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn-ghost" id="add-more-btn">Add more</button>
+      <button class="btn-ghost danger" id="clear-btn">🗑 Clear all</button>
+      <input type="file" id="add-more-input" accept=".html,.htm" multiple webkitdirectory style="display:none" />
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div id="body">
+    <!-- Sidebar -->
+    <div id="sidebar">
+      <div class="sidebar-header">
+        <h2>Files</h2>
+        <p id="sidebar-count"></p>
+      </div>
+      <div id="file-list"></div>
+    </div>
+
+    <!-- Preview -->
+    <div id="preview-pane">
+      <div id="preview-header">
+        <span id="preview-filename"></span>
+        <div class="tabs">
+          <button class="tab-btn active" id="tab-preview">🖥 Preview</button>
+          <button class="tab-btn" id="tab-source">💻 Source</button>
+        </div>
+      </div>
+      <div id="preview-content">
+        <div id="empty-state">
+          <div class="empty-icon">📄</div>
+          <h3>No file selected</h3>
+          <p>Choose an HTML file from the sidebar to preview it</p>
+        </div>
+        <iframe id="preview-iframe" sandbox="allow-scripts allow-same-origin" style="display:none"></iframe>
+        <div id="source-view"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let files = [];
+  let activeIndex = null;
+  let currentView = 'preview';
+  let sidebarOpen = true;
+
+  const landing = document.getElementById('landing');
+  const viewer = document.getElementById('viewer');
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+  const addMoreInput = document.getElementById('add-more-input');
+  const fileList = document.getElementById('file-list');
+  const fileCount = document.getElementById('file-count');
+  const sidebarCount = document.getElementById('sidebar-count');
+  const sidebar = document.getElementById('sidebar');
+  const previewFilename = document.getElementById('preview-filename');
+  const previewIframe = document.getElementById('preview-iframe');
+  const sourceView = document.getElementById('source-view');
+  const emptyState = document.getElementById('empty-state');
+  const tabPreview = document.getElementById('tab-preview');
+  const tabSource = document.getElementById('tab-source');
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function extractTitle(content) {
+    const m = content.match(/<title[^>]*>(.*?)<\/title>/i);
+    return m ? m[1].trim() : null;
+  }
+
+  function baseName(name) {
+    return name.replace(/\.(html|htm)$/i, '');
+  }
+
+  // ── Process files ─────────────────────────────────────────────────────────
+
+  function processFileList(fileObjs) {
+    const htmlFiles = Array.from(fileObjs).filter(f =>
+      f.name.endsWith('.html') || f.name.endsWith('.htm')
+    );
+    if (!htmlFiles.length) return;
+
+    const promises = htmlFiles.map(f => new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = e => resolve({ name: f.name, content: e.target.result, size: f.size });
+      reader.readAsText(f);
+    }));
+
+    Promise.all(promises).then(results => {
+      const existing = new Set(files.map(f => f.name));
+      const newFiles = results.filter(f => !existing.has(f.name));
+      const prevLen = files.length;
+      files = [...files, ...newFiles];
+      if (activeIndex === null && files.length > 0) activeIndex = 0;
+      render();
+      if (prevLen === 0 && files.length > 0) showViewer();
+    });
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────────
+
+  function showViewer() {
+    landing.style.display = 'none';
+    viewer.style.display = 'flex';
+  }
+
+  function showLanding() {
+    landing.style.display = 'flex';
+    viewer.style.display = 'none';
+  }
+
+  function render() {
+    const count = files.length;
+    fileCount.textContent = count + ' file' + (count !== 1 ? 's' : '');
+    sidebarCount.textContent = count + ' HTML file' + (count !== 1 ? 's' : '');
+
+    fileList.innerHTML = '';
+    files.forEach((file, i) => {
+      const title = extractTitle(file.content) || baseName(file.name);
+      const active = i === activeIndex;
+
+      const btn = document.createElement('button');
+      btn.className = 'file-item' + (active ? ' active' : '');
+      btn.innerHTML = `
+        <span class="file-icon">📄</span>
+        <div class="file-info">
+          <div class="file-title">${escHtml(title)}</div>
+          <div class="file-meta">
+            <span>${escHtml(file.name)}</span>
+            <span>·</span>
+            <span style="flex-shrink:0">${formatSize(file.size)}</span>
+          </div>
+        </div>
+        ${active ? '<span style="margin-left:auto;font-size:12px">›</span>' : ''}
+      `;
+      btn.addEventListener('click', () => { activeIndex = i; render(); renderPreview(); });
+      fileList.appendChild(btn);
+    });
+
+    renderPreview();
+  }
+
+  function renderPreview() {
+    if (activeIndex === null || !files[activeIndex]) {
+      previewFilename.textContent = '';
+      previewIframe.style.display = 'none';
+      sourceView.style.display = 'none';
+      emptyState.style.display = 'flex';
+      return;
+    }
+
+    const file = files[activeIndex];
+    previewFilename.textContent = file.name;
+    emptyState.style.display = 'none';
+
+    if (currentView === 'preview') {
+      sourceView.style.display = 'none';
+      previewIframe.style.display = 'block';
+      const doc = previewIframe.contentDocument || previewIframe.contentWindow.document;
+      doc.open(); doc.write(file.content); doc.close();
+    } else {
+      previewIframe.style.display = 'none';
+      sourceView.style.display = 'block';
+      sourceView.innerHTML = '<pre>' + escHtml(file.content) + '</pre>';
+    }
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Events ────────────────────────────────────────────────────────────────
+
+  dropZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => { processFileList(e.target.files); fileInput.value = ''; });
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); document.getElementById('drop-icon').textContent = '📂'; document.getElementById('drop-text-main').textContent = 'Drop your files here'; });
+  dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('drag-over'); document.getElementById('drop-icon').textContent = '📤'; document.getElementById('drop-text-main').textContent = 'Drop a folder of HTML files'; });
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    document.getElementById('drop-icon').textContent = '📤';
+    document.getElementById('drop-text-main').textContent = 'Drop a folder of HTML files';
+
+    const items = Array.from(e.dataTransfer.items || []);
+    const entries = items.map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+
+    if (entries.some(en => en.isDirectory)) {
+      const allFiles = [];
+      let pending = 0;
+      const tryProcess = () => { if (pending === 0 && allFiles.length) processFileList(allFiles); };
+      const readEntry = (entry) => {
+        if (entry.isFile) {
+          pending++;
+          entry.file(f => { if (f.name.endsWith('.html') || f.name.endsWith('.htm')) allFiles.push(f); pending--; tryProcess(); });
+        } else if (entry.isDirectory) {
+          pending++;
+          entry.createReader().readEntries(entries => { entries.forEach(readEntry); pending--; tryProcess(); });
+        }
+      };
+      entries.forEach(readEntry);
+    } else {
+      processFileList(e.dataTransfer.files);
+    }
+  });
+
+  document.getElementById('add-more-btn').addEventListener('click', () => addMoreInput.click());
+  addMoreInput.addEventListener('change', e => { processFileList(e.target.files); addMoreInput.value = ''; });
+
+  document.getElementById('clear-btn').addEventListener('click', () => {
+    files = []; activeIndex = null;
+    showLanding();
+  });
+
+  document.getElementById('toggle-sidebar-btn').addEventListener('click', () => {
+    sidebarOpen = !sidebarOpen;
+    sidebar.classList.toggle('collapsed', !sidebarOpen);
+  });
+
+  tabPreview.addEventListener('click', () => {
+    currentView = 'preview';
+    tabPreview.classList.add('active');
+    tabSource.classList.remove('active');
+    renderPreview();
+  });
+
+  tabSource.addEventListener('click', () => {
+    currentView = 'source';
+    tabSource.classList.add('active');
+    tabPreview.classList.remove('active');
+    renderPreview();
+  });
+</script>
+</body>
+</html>
+```
